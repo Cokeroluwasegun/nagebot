@@ -1,9 +1,11 @@
 require('dotenv').config();
 const Groq = require('groq-sdk');
 const {
-    CUSTOMER_SYSTEM_PROMPT,
+    CUSTOMER_SYSTEM_PROMPT_PRODUCT,
+    CUSTOMER_SYSTEM_PROMPT_SERVICE,
     OWNER_SYSTEM_PROMPT,
-    INTENT_CLASSIFIER_CUSTOMER,
+    INTENT_CLASSIFIER_CUSTOMER_PRODUCT,
+    INTENT_CLASSIFIER_CUSTOMER_SERVICE,
     INTENT_CLASSIFIER_OWNER
 } = require('./prompts');
 
@@ -12,14 +14,20 @@ const groq = new Groq({
 });
 
 class AIService {
-    async classifyIntent(message, userType = 'customer') {
+    async classifyIntent(message, userType = 'customer', businessType = 'product') {
         try {
-            const classifier = userType === 'customer'
-                ? INTENT_CLASSIFIER_CUSTOMER
-                : INTENT_CLASSIFIER_OWNER;
+            let classifier;
+
+            if (userType === 'owner') {
+                classifier = INTENT_CLASSIFIER_OWNER;
+            } else {
+                classifier = businessType === 'service'
+                    ? INTENT_CLASSIFIER_CUSTOMER_SERVICE
+                    : INTENT_CLASSIFIER_CUSTOMER_PRODUCT;
+            }
 
             const response = await groq.chat.completions.create({
-                model: 'llama-3.3-70b-versatile',  // UPDATED MODEL
+                model: 'llama-3.3-70b-versatile',
                 messages: [
                     {
                         role: 'user',
@@ -39,18 +47,26 @@ class AIService {
 
     async chatWithCustomer(message, conversationHistory = [], context = {}) {
         try {
-            const systemPrompt = CUSTOMER_SYSTEM_PROMPT(
-                context.businessInfo || {},
-                context.products || [],
-                context.faqs || []
-            );
+            const businessType = context.businessInfo?.business_type || process.env.BUSINESS_TYPE || 'product';
 
-            // Add customer context
+            const systemPrompt = businessType === 'service'
+                ? CUSTOMER_SYSTEM_PROMPT_SERVICE(
+                    context.businessInfo || {},
+                    context.services || [],
+                    context.faqs || []
+                )
+                : CUSTOMER_SYSTEM_PROMPT_PRODUCT(
+                    context.businessInfo || {},
+                    context.products || [],
+                    context.faqs || []
+                );
+
             let contextStr = '';
             if (context.customerHistory?.length > 0) {
-                contextStr += '\n\nCustomer Order History:\n';
-                context.customerHistory.forEach(order => {
-                    contextStr += `- ${order.order_number}: ₦${parseFloat(order.total_amount).toLocaleString()} (${order.status})\n`;
+                contextStr += '\n\nCustomer History:\n';
+                context.customerHistory.forEach(item => {
+                    const number = item.order_number || item.project_number;
+                    contextStr += `- ${number}: ₦${parseFloat(item.total_amount).toLocaleString()} (${item.status})\n`;
                 });
             }
 
@@ -74,7 +90,7 @@ class AIService {
             });
 
             const response = await groq.chat.completions.create({
-                model: 'llama-3.3-70b-versatile',  // UPDATED MODEL
+                model: 'llama-3.3-70b-versatile',
                 messages: messages,
                 temperature: 0.7,
                 max_tokens: 1024
@@ -87,57 +103,28 @@ class AIService {
         }
     }
 
-    async chatWithOwner(message, context = {}) {
-        try {
-            const messages = [
-                {
-                    role: 'system',
-                    content: OWNER_SYSTEM_PROMPT
-                },
-                {
-                    role: 'user',
-                    content: message
-                }
-            ];
-
-            const response = await groq.chat.completions.create({
-                model: 'llama-3.3-70b-versatile',  // UPDATED MODEL
-                messages: messages,
-                temperature: 0.5,
-                max_tokens: 1024
-            });
-
-            return response.choices[0].message.content;
-        } catch (error) {
-            console.error('AI chat error:', error.message);
-            return "Sorry, I'm having trouble processing that.";
-        }
-    }
-
     async extractOrderData(message, products) {
         try {
             const productList = products.map(p => `${p.name} (ID: ${p.id})`).join(', ');
 
-            const prompt = `Extract order information from this customer message. Return ONLY valid JSON.
+            const prompt = `Extract order information. Return ONLY valid JSON.
 
 Available products: ${productList}
 
-Customer message: "${message}"
+Message: "${message}"
 
-Return JSON in this exact format:
+Return:
 {
-  "product_name": "exact product name from list or null",
-  "product_id": "product ID or null",
+  "product_name": "exact name or null",
+  "product_id": "ID or null",
   "quantity": number or 1,
   "delivery_address": "address or null",
   "payment_method": "cash/transfer/card or null",
-  "notes": "any additional notes or null"
-}
-
-Return ONLY the JSON, no explanation.`;
+  "notes": "notes or null"
+}`;
 
             const response = await groq.chat.completions.create({
-                model: 'llama-3.3-70b-versatile',  // UPDATED MODEL
+                model: 'llama-3.3-70b-versatile',
                 messages: [{ role: 'user', content: prompt }],
                 temperature: 0.1,
                 max_tokens: 500
@@ -152,25 +139,60 @@ Return ONLY the JSON, no explanation.`;
         }
     }
 
-    async extractProductData(message) {
+    async extractProjectData(message, services) {
         try {
-            const prompt = `Extract product information from this message. Return ONLY valid JSON.
+            const serviceList = services.map(s => `${s.name} (ID: ${s.id})`).join(', ');
+
+            const prompt = `Extract project information. Return ONLY valid JSON.
+
+Available services: ${serviceList}
 
 Message: "${message}"
 
-Return JSON:
+Return:
 {
-  "name": "product name",
-  "price": number,
-  "stock_quantity": number,
-  "description": "description or null",
-  "category": "category or null"
-}
-
-Return ONLY the JSON, no explanation.`;
+  "service_name": "exact name or null",
+  "service_id": "ID or null",
+  "package_name": "basic/standard/premium or null",
+  "requirements": "what client needs or null",
+  "deadline": "when they need it or null",
+  "budget": number or null
+}`;
 
             const response = await groq.chat.completions.create({
-                model: 'llama-3.3-70b-versatile',  // UPDATED MODEL
+                model: 'llama-3.3-70b-versatile',
+                messages: [{ role: 'user', content: prompt }],
+                temperature: 0.1,
+                max_tokens: 500
+            });
+
+            const text = response.choices[0].message.content.trim();
+            const jsonStr = text.replace(/```json\n?|\n?```/g, '');
+            return JSON.parse(jsonStr);
+        } catch (error) {
+            console.error('Project extraction error:', error.message);
+            return null;
+        }
+    }
+
+    async extractProductData(message) {
+        try {
+            const prompt = `Extract product/service information. Return ONLY valid JSON.
+
+Message: "${message}"
+
+Return:
+{
+  "name": "name",
+  "price": number,
+  "stock_quantity": number (0 for services),
+  "description": "description or null",
+  "category": "category or null",
+  "delivery_time": "time or null (for services)"
+}`;
+
+            const response = await groq.chat.completions.create({
+                model: 'llama-3.3-70b-versatile',
                 messages: [{ role: 'user', content: prompt }],
                 temperature: 0.1,
                 max_tokens: 300
@@ -180,7 +202,7 @@ Return ONLY the JSON, no explanation.`;
             const jsonStr = text.replace(/```json\n?|\n?```/g, '');
             return JSON.parse(jsonStr);
         } catch (error) {
-            console.error('Product extraction error:', error.message);
+            console.error('Data extraction error:', error.message);
             return null;
         }
     }
