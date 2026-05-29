@@ -8,6 +8,92 @@ class Database {
         return result.rows[0];
     }
 
+    async getBusinessConfigById(id) {
+        const result = await pool.query('SELECT * FROM business_config WHERE id = $1', [id]);
+        return result.rows[0];
+    }
+
+    async getAllBusinessClients() {
+        const result = await pool.query(`
+            SELECT bc.*,
+              (SELECT COUNT(*) FROM orders) + (SELECT COUNT(*) FROM projects) AS orders_count,
+              (SELECT COUNT(*) FROM customers) AS customers_count,
+              (SELECT COALESCE(SUM(total_amount), 0) FROM orders WHERE payment_status = 'paid')
+                + (SELECT COALESCE(SUM(total_amount), 0) FROM projects WHERE payment_status = 'paid') AS revenue
+            FROM business_config bc
+            ORDER BY bc.created_at DESC
+        `);
+        return result.rows;
+    }
+
+    async createBusinessClient(data) {
+        const {
+            business_name,
+            business_type,
+            business_phone,
+            business_email,
+            business_address,
+            owner_name,
+            subscription_plan,
+            business_hours
+        } = data;
+
+        const result = await pool.query(
+            `INSERT INTO business_config (
+                business_name, business_type, business_phone, business_email,
+                business_address, owner_name, subscription_plan, business_hours, status
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'active')
+            RETURNING *`,
+            [
+                business_name,
+                business_type || 'product',
+                business_phone,
+                business_email || null,
+                business_address || null,
+                owner_name || null,
+                subscription_plan || 'Starter',
+                business_hours || 'Mon-Sat: 9AM-7PM'
+            ]
+        );
+        return result.rows[0];
+    }
+
+    async updateBusinessClient(id, data) {
+        const fields = [
+            'business_name', 'business_type', 'business_phone', 'business_email',
+            'business_address', 'owner_name', 'subscription_plan', 'status', 'business_hours'
+        ];
+        const updates = [];
+        const values = [];
+        let paramCount = 1;
+
+        for (const field of fields) {
+            if (data[field] !== undefined) {
+                updates.push(`${field} = $${paramCount++}`);
+                values.push(data[field]);
+            }
+        }
+
+        if (updates.length === 0) {
+            return this.getBusinessConfigById(id);
+        }
+
+        values.push(id);
+        const result = await pool.query(
+            `UPDATE business_config SET ${updates.join(', ')} WHERE id = $${paramCount} RETURNING *`,
+            values
+        );
+        return result.rows[0];
+    }
+
+    async deleteBusinessClient(id) {
+        const result = await pool.query(
+            'DELETE FROM business_config WHERE id = $1 RETURNING id',
+            [id]
+        );
+        return result.rows[0];
+    }
+
     async updateBusinessConfig(data) {
         const { business_type } = data;
         await pool.query(

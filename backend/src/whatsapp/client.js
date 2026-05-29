@@ -3,20 +3,19 @@ const qrcode = require('qrcode-terminal');
 
 class WhatsAppClient {
     constructor() {
+        const chromePath = process.env.PUPPETEER_EXECUTABLE_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+
         this.client = new Client({
             authStrategy: new LocalAuth({
                 dataPath: '.wwebjs_auth'
             }),
             puppeteer: {
                 headless: true,
+                executablePath: chromePath,
                 args: [
                     '--no-sandbox',
                     '--disable-setuid-sandbox',
                     '--disable-dev-shm-usage',
-                    '--disable-accelerated-2d-canvas',
-                    '--no-first-run',
-                    '--no-zygote',
-                    '--single-process',
                     '--disable-gpu'
                 ]
             }

@@ -1,3 +1,6 @@
+-- Required for gen_random_uuid() (Supabase + local PostgreSQL)
+CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+
 -- Business Configuration
 CREATE TABLE IF NOT EXISTS business_config (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -9,8 +12,15 @@ CREATE TABLE IF NOT EXISTS business_config (
   business_hours TEXT,
   logo_url TEXT,
   portfolio_url TEXT,
+  owner_name TEXT,
+  subscription_plan TEXT DEFAULT 'Starter',
+  status TEXT DEFAULT 'active',
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+ALTER TABLE business_config ADD COLUMN IF NOT EXISTS owner_name TEXT;
+ALTER TABLE business_config ADD COLUMN IF NOT EXISTS subscription_plan TEXT DEFAULT 'Starter';
+ALTER TABLE business_config ADD COLUMN IF NOT EXISTS status TEXT DEFAULT 'active';
 
 -- Products (for product-based businesses)
 CREATE TABLE IF NOT EXISTS products (
@@ -26,7 +36,7 @@ CREATE TABLE IF NOT EXISTS products (
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE INDEX idx_products_available ON products(is_available, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_products_available ON products(is_available, created_at DESC);
 
 -- Services (for service-based businesses)
 CREATE TABLE IF NOT EXISTS services (
@@ -41,7 +51,7 @@ CREATE TABLE IF NOT EXISTS services (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE INDEX idx_services_available ON services(is_available, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_services_available ON services(is_available, created_at DESC);
 
 -- Service Packages
 CREATE TABLE IF NOT EXISTS packages (
@@ -68,7 +78,7 @@ CREATE TABLE IF NOT EXISTS customers (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE INDEX idx_customers_phone ON customers(phone);
+CREATE INDEX IF NOT EXISTS idx_customers_phone ON customers(phone);
 
 -- Orders (for product businesses)
 CREATE TABLE IF NOT EXISTS orders (
@@ -90,8 +100,8 @@ CREATE TABLE IF NOT EXISTS orders (
   delivered_at TIMESTAMPTZ
 );
 
-CREATE INDEX idx_orders_customer ON orders(customer_id, created_at DESC);
-CREATE INDEX idx_orders_status ON orders(status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_orders_customer ON orders(customer_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status, created_at DESC);
 
 -- Projects (for service businesses)
 CREATE TABLE IF NOT EXISTS projects (
@@ -118,8 +128,8 @@ CREATE TABLE IF NOT EXISTS projects (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE INDEX idx_projects_customer ON projects(customer_id, created_at DESC);
-CREATE INDEX idx_projects_status ON projects(status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_projects_customer ON projects(customer_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_projects_status ON projects(status, created_at DESC);
 
 -- Milestones (for service projects)
 CREATE TABLE IF NOT EXISTS milestones (
@@ -143,7 +153,7 @@ CREATE TABLE IF NOT EXISTS conversations (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE INDEX idx_conversations_customer ON conversations(customer_phone, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_conversations_customer ON conversations(customer_phone, created_at DESC);
 
 -- FAQs
 CREATE TABLE IF NOT EXISTS faqs (
@@ -163,7 +173,49 @@ CREATE TABLE IF NOT EXISTS events (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE INDEX idx_events_type ON events(event_type, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_events_type ON events(event_type, created_at DESC);
+
+-- Subscription invoices (admin billing)
+CREATE TABLE IF NOT EXISTS subscription_invoices (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  invoice_number TEXT UNIQUE NOT NULL,
+  business_id UUID REFERENCES business_config(id) ON DELETE CASCADE,
+  client_name TEXT NOT NULL,
+  amount NUMERIC(15,2) NOT NULL,
+  plan TEXT,
+  period_label TEXT NOT NULL,
+  due_date DATE NOT NULL,
+  paid_date DATE,
+  status TEXT DEFAULT 'pending',
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_invoices_status ON subscription_invoices(status, due_date);
+
+-- Support tickets (admin support)
+CREATE TABLE IF NOT EXISTS support_tickets (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  ticket_number TEXT UNIQUE NOT NULL,
+  business_id UUID REFERENCES business_config(id) ON DELETE SET NULL,
+  client_name TEXT NOT NULL,
+  subject TEXT NOT NULL,
+  description TEXT,
+  status TEXT DEFAULT 'open',
+  priority TEXT DEFAULT 'medium',
+  category TEXT DEFAULT 'General',
+  messages JSONB DEFAULT '[]'::jsonb,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_support_tickets_status ON support_tickets(status, updated_at DESC);
+
+-- Platform settings (admin config)
+CREATE TABLE IF NOT EXISTS platform_settings (
+  key TEXT PRIMARY KEY,
+  value JSONB NOT NULL,
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
 
 -- Insert default business config
 INSERT INTO business_config (business_name, business_type, business_phone, business_address, business_hours)
