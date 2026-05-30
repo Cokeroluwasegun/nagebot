@@ -1,93 +1,82 @@
-# NAGEBOT (SME Ops AI - WhatsApp Assistant)
+# SME Ops AI - WhatsApp Business Assistant
 
-AI-powered WhatsApp assistant for Nigerian small businesses to manage customer orders and operations.
+AI-powered WhatsApp assistant + management dashboards
+for Nigerian small and medium businesses.
+
+## System Overview
+sme-ops-ai/
+├── Backend Bot + API    (port 3000 + 4000)
+├── Client Dashboard     (port 3001)
+└── Admin Dashboard      (port 3002)
 
 ## Features
 
-### For Customers:
-- 🛍️ Product inquiries
-- 💰 Price checks
-- 📦 Place orders
-- 📊 Track order status
-- ❓ Get business information
+### WhatsApp Bot
+- AI-powered customer conversations (Groq Llama 3.3)
+- Product/Service inquiries and ordering
+- Order and project management
+- Automated responses 24/7
 
-### For Business Owners:
-- 📦 Add/manage products
-- 📋 View and manage orders
-- ✅ Confirm/cancel orders
-- 💳 Track payments
-- 📊 View sales analytics
+### Client Dashboard
+- Real-time business analytics
+- Product/Service management
+- Order/Project tracking
+- Customer database
+- Business settings
 
-## Setup
+### Admin Dashboard
+- Multi-client management
+- System monitoring
+- Billing and invoices
+- Support ticket system
+- Platform analytics
 
-### Prerequisites
-- Node.js 18+
-- PostgreSQL
-- WhatsApp Business account
+## Tech Stack
+- Node.js + Express (Backend)
+- PostgreSQL (Database)
+- Groq AI - Llama 3.3-70b (AI)
+- WhatsApp Web.js (WhatsApp)
+- Next.js 14 + Tailwind CSS (Dashboards)
+- Recharts (Analytics)
 
-### Installation
+## Quick Start
 
-1. Clone and install:
+### 1. Is
 ```bash
-git clone <your-repo>
-cd nagebot
 npm install
+cd client-dashboard && npm install
+cd admin-dashboard && npm install
 ```
 
-2. Configure environment:
+### 2. Configure environment
 ```bash
 cp .env.example .env
-# Edit .env with your business details
+# Fill in your values
 ```
 
-3. Setup database:
+### 3. Setup database
 ```bash
 npm run db:setup
 ```
 
-4. Start:
+### 4. Start everything
 ```bash
-npm run dev
+# All services together
+npm run dev:all
+
+# Or individually
+npm run dev              # Bot + API
+npm run dev:client       # Client Dashboard
+npm run dev:admin        # Admin Dashboard
 ```
 
-5. Scan QR code with business WhatsApp number
-
-## Usage
-
-### Customer Commands:
-- "Do you have iPhone 13?"
-- "How much is Samsung A54?"
-- "I want to order iPhone 13 128GB"
-- "What's my order status?"
-
-### Owner Commands:
-- "Add product: iPhone 13, ₦450000, 10"
-- "Show pending orders"
-- "Confirm ORD-001"
-- "Mark ORD-001 as paid"
-- "Show today's sales"
+### 5. Access dashboards
+- Client Dashboard: http://localhost:3001
+- Admin Dashboard:  http://localhost:3002
+- API Health Check: http://localhost:4000/health
 
 ## Deployment
-
-### Railway
-
-```bash
-railway init
-railway add postgresql
-railway variables set BUSINESS_NAME="Your Business"
-railway variables set BUSINESS_OWNER_PHONE="+234..."
-railway variables set GROQ_API_KEY="gsk_..."
-git push railway main
-railway run npm run db:setup
-```
-
-## Tech Stack
-
-- Node.js + Express
-- PostgreSQL
-- Groq AI (Llama 3.1)
-- WhatsApp Web.js
+See Railway deployment guide in /docs
 
 ## License
-
-ISC
+Private - All Rights Reserved
